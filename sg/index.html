@@ -484,7 +484,7 @@ Closed +4.20%</textarea>
         <input type="checkbox" id="oldPaperMode" checked style="margin-top:3px;">
         <span style="font-size:12px; color:var(--text);">
           <strong data-en="Old Chinese label paper" data-zh="旧中文标签纸模式">Old Chinese label paper</strong><br>
-          <span style="color:var(--muted); font-size:11px;" data-en="Prints the English title on the old paper: under 美股七巨頭, and next to 昨日主角股 and 金融史｜今日. Turn this off when the English label paper arrives." data-zh="在旧标签纸上加印英文标题：美股七巨头印在中文下面，昨日主角股和金融史今日印在中文右边。英文标签纸到了以后关掉。">Prints the English title on the old paper: under 美股七巨頭, and next to 昨日主角股 and 金融史｜今日. Turn this off when the English label paper arrives.</span>
+          <span style="color:var(--muted); font-size:11px;" data-en="Only for Yesterday’s Star and This Day in Finance: prints the English title next to 昨日主角股 and 金融史｜今日 on the old paper. Turn this off when the new paper for these arrives." data-zh="只用于「昨日主角股」和「金融史今日」：在旧标签纸的中文右边加印英文标题。这两种的新标签纸到了以后关掉。">Only for Yesterday’s Star and This Day in Finance: prints the English title next to 昨日主角股 and 金融史｜今日 on the old paper. Turn this off when the new paper for these arrives.</span>
         </span>
       </label>
 
@@ -1783,13 +1783,13 @@ let lbLogoFull = null;
 
 // ======== Official Longbridge templates (per-mode background art) ========
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const LB_TPL_TOPN_CLASSIC    = '../assets/templates/sg/topn_classic.png';
+const LB_TPL_TOPN_CLASSIC    = '../assets/templates/sg/topn_blank.png';
 const LB_TPL_STAR_CLASSIC    = '../assets/templates/sg/star_classic.png';
 const LB_TPL_HISTORY_CLASSIC = '../assets/templates/sg/history_classic.png';
 const LB_TPL_MOOD_CLASSIC    = '../assets/templates/sg/mood_classic.png';
 // Hong Kong (Chinese) templates — previewed when "Old Chinese label paper" is on, so the preview matches the paper
-const LB_TPL_OLD = {topn: '../assets/templates/topn_classic.png', star: '../assets/templates/star_classic.png', history: '../assets/templates/history_classic.png'};
-const tplOld = {topn: null, star: null, history: null};
+const LB_TPL_OLD = {star: '../assets/templates/star_classic.png', history: '../assets/templates/history_classic.png'};
+const tplOld = {star: null, history: null};
 let tplTopnClassic = null;
 let tplStarClassic = null;
 let tplHistoryClassic = null;
@@ -1809,10 +1809,10 @@ let tplMoodClassic = null;
 
 // ======== Old Chinese label paper ========
 // The old rolls have the Chinese title pre-printed. We leave it as is and print the English title
-// in the free space: under the centred 美股七巨頭, beside the left-aligned 昨日主角股 / 金融史｜今日.
+// in the free space beside 昨日主角股 / 金融史｜今日. (The Magnificent 7 roll was replaced in Dec 2026
+// by one with an empty header; see drawM7Header.)
 // Boxes are fractions of W/H measured on the template art; the text is fitted inside the box.
 const OLD_PAPER_TITLE = {
-  topn:    {box: [0.06, 0.196, 0.94, 0.259], cx: 0.4917, align: 'center', label: 'MAGNIFICENT 7'},       // between the Chinese title and the grid; caps = no descenders, bigger in a 2.8 mm gap
   star:    {box: [0.432, 0.098, 0.950, 0.189], align: 'left', label: "Yesterday's Star"},                  // right of 昨日主角股
   history: {box: [0.490, 0.096, 0.950, 0.190], align: 'left', label: 'This Day in Finance'},               // right of 金融史｜今日
 };
@@ -2472,24 +2472,64 @@ function renderHistoryClassic(W, H) {
   if (note) ctx.fillText(note, W - W * 0.025, footerY);
 }
 
-// Longbridge official "美股七巨頭" classic template — uses topn_classic.png as full-bleed art,
+// The Magnificent 7 label paper (from Dec 2026) has an empty teal header, so the title is printed too,
+// plus when the prices are from, small, in the top-right corner. The time is only printed for prices
+// loaded from the cloud or a live feed: not for sample numbers or numbers typed in by hand.
+function m7TimeLines() {
+  const from = sourceOf('topn');
+  if (!from || from.source === 'manual' || isHandEdited('topn')) return [];
+  if (from.source === 'static') {
+    const us = /^\d{4}-(\d{2})-(\d{2})$/.exec(QuoteFreshness.usTradeDate(from.doc) || '');
+    return [us && `US close ${+us[2]} ${MONTHS_SHORT[us[1] - 1]}`,
+            `Updated ${QuoteFreshness.formatUpdated(from.doc, 'en')}`].filter(Boolean);
+  }
+  return dataTime ? [`Updated ${dataTime.replace(/,| SGT/g, '')}`] : [];
+}
+function drawM7Header(W, H) {
+  // Header band inside the teal frame: y = 0.034–0.255 of H
+  const left = W * 0.050, right = W * 0.950, midY = H * 0.147;
+  ctx.save();
+  ctx.fillStyle = '#000';
+  ctx.textBaseline = 'alphabetic';
+
+  const lines = m7TimeLines();
+  let smallW = 0;
+  if (lines.length) {
+    const fs = Math.max(9, H * 0.042), gap = fs * 1.35;
+    ctx.font = `500 ${fs}px ${BRAND_FONT}`;
+    ctx.textAlign = 'right';
+    const y0 = midY - gap * (lines.length - 1) / 2 + fs * 0.35;
+    lines.forEach((t, i) => {
+      ctx.fillText(t, right, y0 + i * gap);
+      smallW = Math.max(smallW, ctx.measureText(t).width);
+    });
+  }
+
+  const title = 'Magnificent 7';
+  const maxW = right - left - (smallW ? smallW + W * 0.04 : 0);
+  let px = Math.round(H * 0.125);
+  const font = p => `900 ${p}px ${BRAND_FONT}`;
+  ctx.font = font(px);
+  while (ctx.measureText(title).width > maxW && px > 10) ctx.font = font(--px);
+  ctx.textAlign = smallW ? 'left' : 'center';
+  ctx.fillText(title, smallW ? left : W / 2, midY + px * 0.35);
+  ctx.restore();
+}
+
+// Longbridge official "美股七巨頭" classic template — uses topn_blank.png as full-bleed art,
 // then overlays ticker label + yesterday's % change in each of 7 cells (8th cell is the mascot).
 function renderTopNClassic(W, H) {
-  // Background: official template (skipped on export so only the 7 cell texts are printed)
+  // Background: official template (skipped on export so only the texts are printed)
   if (exportNoBg) {
     // text-only mode — leave canvas white
-  } else if (tplReady(tplPick('topn', tplTopnClassic))) {
-    ctx.drawImage(tplPick('topn', tplTopnClassic), 0, 0, W, H);
+  } else if (tplReady(tplTopnClassic)) {
+    ctx.drawImage(tplTopnClassic, 0, 0, W, H);
   } else {
     // Fallback: solid white + teal header so the layout still reads if the asset 404s
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#00DBB6'; ctx.fillRect(0, 0, W, H * 0.25);
-    ctx.fillStyle = '#000';
-    ctx.font = `900 ${Math.round(H * 0.13)}px ${BRAND_FONT}`;
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    ctx.fillText('Magnificent 7', W / 2, H * 0.125);
   }
-  drawOldPaperTitle('topn', W, H);
+  drawM7Header(W, H);
 
   // Editable corner note in the bottom-right white margin strip (default "*僅供參考"). Empty → hidden.
   // The template has a ~3% white strip at the very bottom outside the rounded teal border.
