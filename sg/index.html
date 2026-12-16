@@ -238,6 +238,13 @@
   .lang-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; flex-shrink: 0; }
   .lang-switch .lang-btn { width: auto; margin: 0; padding: 4px 10px; border: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
   .lang-switch .lang-btn.active { background: var(--brand); color: #fff; }
+  /* Phones and narrow tablets: one column, so nothing is cut off on the right. */
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; }
+    .preview-area { position: static; padding: 12px; }
+    .canvas-wrap { max-width: 100%; box-sizing: border-box; }
+    canvas { max-width: 100%; height: auto !important; }
+  }
 </style>
 </head>
 <body>
@@ -526,6 +533,7 @@ Closed +4.20%</textarea>
 </div>
 
 <script src="../assets/quote-freshness.js"></script>
+<script src="../assets/save-image.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -1355,7 +1363,8 @@ function updateQuoteBar() {
 }
 
 // Called before printing or downloading. Printing sample numbers is blocked;
-// downloading them or printing old cloud data asks first.
+// downloading them or printing old cloud data asks first (in the page, so it
+// may return a promise: always await it).
 function okToOutput(action) {
   const mode = $('labelMode').value;
   if (!MARKET_MODES.includes(mode)) return true;
@@ -1369,16 +1378,18 @@ function okToOutput(action) {
             '现在是示例数字，不能打印。请先点「🔄 生成贴纸」加载行情。'), 'err');
       return false;
     }
-    return confirm(T('These are sample numbers, not real prices. Download anyway?',
-                     '现在是示例数字，不是真实行情。确定要下载吗？'));
+    return StickerSave.ask(T('These are sample numbers, not real prices. Download anyway?',
+                     '现在是示例数字，不是真实行情。确定要下载吗？'),
+      T('Download anyway', '仍要下载'), T('Cancel', '取消'));
   }
   if (from && from.source === 'static' && from.doc && !QuoteFreshness.isFresh(from.doc)) {
     const us = QuoteFreshness.formatDate(QuoteFreshness.usTradeDate(from.doc), T('en', 'zh'));
-    return confirm(isPrint
+    return StickerSave.ask(isPrint
       ? T(`The cloud prices are from the US close on ${us}, not the latest trading day.\n\nPrint anyway?`,
           `云端行情还停在美股 ${us}收市，不是最近一个交易日。\n\n确定仍要打印吗？`)
       : T(`The cloud prices are from the US close on ${us}, not the latest trading day.\n\nDownload anyway?`,
-          `云端行情还停在美股 ${us}收市，不是最近一个交易日。\n\n确定仍要下载吗？`));
+          `云端行情还停在美股 ${us}收市，不是最近一个交易日。\n\n确定仍要下载吗？`),
+      isPrint ? T('Print anyway', '仍要打印') : T('Download anyway', '仍要下载'), T('Cancel', '取消'));
   }
   return true;
 }
@@ -3049,17 +3060,30 @@ function withExportRender(fn) {
   }
 }
 
-$('downloadBtn').addEventListener('click', () => {
-  if (!okToOutput('download')) return;
-  withExportRender(() => {
-    const a = document.createElement('a');
-    const d = new Date();
-    const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
-    a.download = `coffee-sticker-${$('labelMode').value}-${stamp}.jpg`;
+$('downloadBtn').addEventListener('click', async () => {
+  if (!(await okToOutput('download'))) return;
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+  const name = `coffee-sticker-${$('labelMode').value}-${stamp}.jpg`;
+  try {
     // 0.95 quality — high fidelity for label print, keeps file small
-    a.href = canvas.toDataURL('image/jpeg', 0.95);
-    a.click();
-  });
+    const dataUrl = withExportRender(() => canvas.toDataURL('image/jpeg', 0.95));
+    StickerSave.save(dataUrl, name, {
+      title: T('Your sticker is ready', '贴纸图片已生成'),
+      hint: T('The download should start by itself. If nothing happens, press and hold the picture (or right-click on a computer) and choose Save image.',
+              '会自动开始下载。如果没反应，长按图片（电脑上点右键）选「保存图片」。'),
+      hintTouch: T('Tap the green button, then choose “Save Image”. The sticker goes to Photos.',
+                   '点下面的绿色按钮，再选「存储图像」，贴纸就会存到相册。'),
+      hintHold: T('Press and hold the picture, then choose “Save to Photos”.',
+                  '长按下面的图片，选「存储到“照片”」。'),
+      again: T('Download again', '再下载一次'),
+      file: T('Download as a file', '下载成文件'),
+      share: T('Save to photos / share', '存到相册 / 分享'),
+      close: T('Close', '关闭'),
+    });
+  } catch (e) {
+    showStatus(T(`Could not create the picture: ${e.message}`, `图片生成失败：${e.message}`), 'err');
+  }
 });
 
 // ============ PRINTER ============
@@ -3082,7 +3106,7 @@ async function refreshPrinters() {
 }
 
 async function printSticker() {
-  if (!okToOutput('print')) return;
+  if (!(await okToOutput('print'))) return;
   const proxyUrl = ($('proxyUrl').value.trim() || 'http://localhost:8787').replace(/\/$/, '');
   const widthMm = parseFloat($('widthMm').value) || 58;
   const heightMm = parseFloat($('heightMm').value) || 40;

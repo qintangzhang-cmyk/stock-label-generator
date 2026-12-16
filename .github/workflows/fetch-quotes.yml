@@ -1,18 +1,16 @@
 name: Fetch Quotes
 
 on:
-  # GitHub scheduled runs start late (median ~3h in Oct 2026, up to 5h+), so
-  # scheduling "early and hoping" kept landing data at 08:00–10:00 HKT.
-  # Instead the runs start *before* the US close and scripts/fetch_gate.py
-  # waits for 16:15 New York time, then fetches. New York time handles the
-  # EDT/EST switch automatically (ready = 20:15 UTC summer, 21:15 UTC winter).
-  # Several start times give redundancy; the concurrency group runs them one
-  # at a time and the gate makes later ones skip once today's data exists.
+  # GitHub scheduled runs start late, and how late keeps changing: 2-6 h in
+  # early Nov 2026, 10-20 h by mid Dec. A few evening start times therefore
+  # cannot hit the morning. Instead a run is queued every hour of the day, so
+  # whatever the delay is, one of them starts in the hours before the US close.
+  # scripts/fetch_gate.py makes that one wait for 16:15 New York time (EDT/EST
+  # handled automatically; 20:15 UTC summer, 21:15 UTC winter) and then fetch.
+  # The concurrency group runs scheduled ones one at a time, and once today's data exists
+  # the others skip within seconds.
   schedule:
-    - cron: '17 18 * * *'
-    - cron: '47 19 * * *'
-    - cron: '17 21 * * *'
-    - cron: '37 22 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -28,15 +26,17 @@ permissions:
   contents: write
   issues: write
 
+# Manual / watchdog runs get their own group: a scheduled run may be asleep for
+# hours waiting for the close, and must not block (or cancel) them.
 concurrency:
-  group: fetch-quotes
+  group: fetch-quotes-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   fetch:
     runs-on: ubuntu-latest
     # Long enough to wait for the US close when GitHub starts the job early.
-    timeout-minutes: 330
+    timeout-minutes: 358
     steps:
       - name: Checkout
         uses: actions/checkout@v5

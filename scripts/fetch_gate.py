@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Decide whether this Fetch Quotes run should fetch, and wait for the US close.
 
-GitHub's scheduled runs start hours late (median ~3h in Oct 2026), so the
-workflow is scheduled *before* the US close and this gate:
+GitHub's scheduled runs start hours late (2-20h in Nov-Dec 2026), so the
+workflow is scheduled every hour and this gate:
 
   wait    If the upcoming US close (16:15 New York) is less than
           MAX_WAIT_HOURS away, sleep until then — so data lands right after
@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from market_clock import is_fresh, latest_ready, next_ready  # noqa: E402
 
-MAX_WAIT_HOURS = float(os.environ.get("MAX_WAIT_HOURS", "5"))
+MAX_WAIT_HOURS = float(os.environ.get("MAX_WAIT_HOURS", "5.6"))  # GitHub kills a job at 6h
 REQUIRED = ["AAPL.US", "MSFT.US", "NVDA.US", "GOOGL.US", "AMZN.US", "META.US", "TSLA.US", "SPY.US"]
 
 
