@@ -485,7 +485,7 @@ Closed +4.20%</textarea>
         <input type="checkbox" id="oldPaperMode" checked style="margin-top:3px;">
         <span style="font-size:12px; color:var(--text);">
           <strong data-en="Old Chinese label paper" data-zh="旧中文标签纸模式">Old Chinese label paper</strong><br>
-          <span style="color:var(--muted); font-size:11px;" data-en="Only for Yesterday’s Star and This Day in Finance: prints the English title next to 昨日主角股 and 金融史｜今日 on the old paper. Turn this off when the new paper for these arrives." data-zh="只用于「昨日主角股」和「金融史今日」：在旧标签纸的中文右边加印英文标题。这两种的新标签纸到了以后关掉。">Only for Yesterday’s Star and This Day in Finance: prints the English title next to 昨日主角股 and 金融史｜今日 on the old paper. Turn this off when the new paper for these arrives.</span>
+          <span style="color:var(--muted); font-size:11px;" data-en="Only for Yesterday’s Star: prints the English title next to 昨日主角股 on the old paper. Turn this off when its new paper arrives." data-zh="只用于「昨日主角股」：在旧标签纸的中文右边加印英文标题。这款的新标签纸到了以后关掉。">Only for Yesterday’s Star: prints the English title next to 昨日主角股 on the old paper. Turn this off when its new paper arrives.</span>
         </span>
       </label>
 
@@ -1794,11 +1794,11 @@ let lbLogoFull = null;
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LB_TPL_TOPN_CLASSIC    = '../assets/templates/sg/topn_blank.png';
 const LB_TPL_STAR_CLASSIC    = '../assets/templates/sg/star_classic.png';
-const LB_TPL_HISTORY_CLASSIC = '../assets/templates/sg/history_classic.png';
+const LB_TPL_HISTORY_CLASSIC = '../assets/templates/sg/history_blank.png';
 const LB_TPL_MOOD_CLASSIC    = '../assets/templates/sg/mood_classic.png';
 // Hong Kong (Chinese) templates — previewed when "Old Chinese label paper" is on, so the preview matches the paper
-const LB_TPL_OLD = {star: '../assets/templates/star_classic.png', history: '../assets/templates/history_classic.png'};
-const tplOld = {star: null, history: null};
+const LB_TPL_OLD = {star: '../assets/templates/star_classic.png'};
+const tplOld = {star: null};
 let tplTopnClassic = null;
 let tplStarClassic = null;
 let tplHistoryClassic = null;
@@ -1818,12 +1818,11 @@ let tplMoodClassic = null;
 
 // ======== Old Chinese label paper ========
 // The old rolls have the Chinese title pre-printed. We leave it as is and print the English title
-// in the free space beside 昨日主角股 / 金融史｜今日. (The Magnificent 7 roll was replaced in Dec 2026
-// by one with an empty header; see drawM7Header.)
+// in the free space beside 昨日主角股. (Magnificent 7 and This Day in Finance moved to paper with an
+// empty header in Dec 2026; see drawBlankHeader.)
 // Boxes are fractions of W/H measured on the template art; the text is fitted inside the box.
 const OLD_PAPER_TITLE = {
   star:    {box: [0.432, 0.098, 0.950, 0.189], align: 'left', label: "Yesterday's Star"},                  // right of 昨日主角股
-  history: {box: [0.490, 0.096, 0.950, 0.190], align: 'left', label: 'This Day in Finance'},               // right of 金融史｜今日
 };
 function oldPaperOn() { return !!($('oldPaperMode') && $('oldPaperMode').checked); }
 function tplReady(t) { return !!(t && t.complete && t.naturalWidth); }
@@ -2405,17 +2404,13 @@ function renderHistoryClassic(W, H) {
   // Background template (skipped on export)
   if (exportNoBg) {
     // text-only mode — leave canvas white
-  } else if (tplReady(tplPick('history', tplHistoryClassic))) {
-    ctx.drawImage(tplPick('history', tplHistoryClassic), 0, 0, W, H);
+  } else if (tplReady(tplHistoryClassic)) {
+    ctx.drawImage(tplHistoryClassic, 0, 0, W, H);
   } else {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = LB_BRAND; ctx.fillRect(0, 0, W, H * 0.256);
-    ctx.fillStyle = '#000';
-    ctx.font = `900 ${Math.round(H * 0.13)}px ${BRAND_FONT}`;
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillText('This Day in Finance', W * 0.04, H * 0.13);
   }
-  drawOldPaperTitle('history', W, H);
+  drawBlankHeader(W, H, 'This Day in Finance', [], 'left');   // the paper's header is empty
 
   // Pull the event from stocks[0] (set by generate() via pickHistoryEvent)
   const ev = stocks[0] && 'year' in stocks[0] ? stocks[0] : pickHistoryEvent();
@@ -2479,7 +2474,7 @@ function renderHistoryClassic(W, H) {
   ctx.textAlign = 'right';
   const noteEl = $('topnClassicNote');
   const note = (noteEl ? noteEl.value : '*For reference only').trim();
-  if (note) ctx.fillText(note, W - W * 0.025, footerY);
+  if (note) ctx.fillText(note, W * 0.950, footerY);
 }
 
 // The Magnificent 7 label paper (from Dec 2026) has an empty teal header, so the title is printed too,
@@ -2497,7 +2492,7 @@ function m7TimeLines() {
 }
 function drawM7Header(W, H) { drawBlankHeader(W, H, 'Magnificent 7', m7TimeLines()); }
 // Title plus up to two small right-aligned lines in the empty header band
-function drawBlankHeader(W, H, title, lines) {
+function drawBlankHeader(W, H, title, lines, align) {
   // Header band inside the teal frame: y = 0.034–0.255 of H
   const left = W * 0.050, right = W * 0.950, midY = H * 0.147;
   ctx.save();
@@ -2521,8 +2516,9 @@ function drawBlankHeader(W, H, title, lines) {
   const font = p => `900 ${p}px ${BRAND_FONT}`;
   ctx.font = font(px);
   while (ctx.measureText(title).width > maxW && px > 10) ctx.font = font(--px);
-  ctx.textAlign = smallW ? 'left' : 'center';
-  ctx.fillText(title, smallW ? left : W / 2, midY + px * 0.35);
+  const atLeft = smallW || align === 'left';
+  ctx.textAlign = atLeft ? 'left' : 'center';
+  ctx.fillText(title, atLeft ? left : W / 2, midY + px * 0.35);
   ctx.restore();
 }
 
