@@ -2490,13 +2490,13 @@ const BOP_LOTS = [
 ];
 function renderBop(W, H) {
   if (!exportNoBg && tplReady(tplTopnClassic)) ctx.drawImage(tplTopnClassic, 0, 0, W, H);
-  drawBlankHeader(W, H, 'BOP 2026', ['Best of Panama', 'Auction price, US$/kg']);
+  drawBlankHeader(W, H, 'BOP 2026', ['Best of Panama coffee beans', 'Auction price, US$/kg']);
 
   ctx.fillStyle = '#000';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'right';
   ctx.font = `500 ${Math.max(8, Math.round(H * 0.030))}px ${BRAND_FONT}`;
-  ctx.fillText('*Green coffee prices, not cup prices. For reference only', W - W * 0.025, H * 0.985);
+  ctx.fillText('*Price of raw coffee beans, not a cup of coffee. For reference only', W - W * 0.025, H * 0.985);
 
   // Centres of the coloured blocks on the paper; one size per line so the seven cells match
   const centres = [0.1455, 0.3815, 0.6193, 0.8548], cellW = W * 0.235;
