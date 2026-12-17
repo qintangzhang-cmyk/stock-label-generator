@@ -481,14 +481,6 @@ Closed +4.20%</textarea>
         </span>
       </label>
 
-      <label style="display:flex; align-items:flex-start; gap:8px; margin-top:8px; padding:10px 12px; border:1px solid #111; border-radius:6px; background:#f4f4f5; font-weight:normal; cursor:pointer; line-height:1.4;">
-        <input type="checkbox" id="oldPaperMode" checked style="margin-top:3px;">
-        <span style="font-size:12px; color:var(--text);">
-          <strong data-en="Old Chinese label paper" data-zh="旧中文标签纸模式">Old Chinese label paper</strong><br>
-          <span style="color:var(--muted); font-size:11px;" data-en="Only for Yesterday’s Star: prints the English title next to 昨日主角股 on the old paper. Turn this off when its new paper arrives." data-zh="只用于「昨日主角股」：在旧标签纸的中文右边加印英文标题。这款的新标签纸到了以后关掉。">Only for Yesterday’s Star: prints the English title next to 昨日主角股 on the old paper. Turn this off when its new paper arrives.</span>
-        </span>
-      </label>
-
       <h3 data-en="Printer" data-zh="打印机">Printer</h3>
       <div class="row2">
         <div>
@@ -1793,12 +1785,9 @@ let lbLogoFull = null;
 // ======== Official Longbridge templates (per-mode background art) ========
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LB_TPL_TOPN_CLASSIC    = '../assets/templates/sg/topn_blank.png';
-const LB_TPL_STAR_CLASSIC    = '../assets/templates/sg/star_classic.png';
+const LB_TPL_STAR_CLASSIC    = '../assets/templates/sg/star_blank.png';
 const LB_TPL_HISTORY_CLASSIC = '../assets/templates/sg/history_blank.png';
 const LB_TPL_MOOD_CLASSIC    = '../assets/templates/sg/mood_classic.png';
-// Hong Kong (Chinese) templates — previewed when "Old Chinese label paper" is on, so the preview matches the paper
-const LB_TPL_OLD = {star: '../assets/templates/star_classic.png'};
-const tplOld = {star: null};
 let tplTopnClassic = null;
 let tplStarClassic = null;
 let tplHistoryClassic = null;
@@ -1813,45 +1802,9 @@ let tplMoodClassic = null;
   loadOne(LB_TPL_STAR_CLASSIC,    t => tplStarClassic    = t);
   loadOne(LB_TPL_HISTORY_CLASSIC, t => tplHistoryClassic = t);
   loadOne(LB_TPL_MOOD_CLASSIC,    t => tplMoodClassic    = t);
-  Object.entries(LB_TPL_OLD).forEach(([k, url]) => loadOne(url, t => tplOld[k] = t));
 })();
 
-// ======== Old Chinese label paper ========
-// The old rolls have the Chinese title pre-printed. We leave it as is and print the English title
-// in the free space beside 昨日主角股. (Magnificent 7 and This Day in Finance moved to paper with an
-// empty header in Dec 2026; see drawBlankHeader.)
-// Boxes are fractions of W/H measured on the template art; the text is fitted inside the box.
-const OLD_PAPER_TITLE = {
-  star:    {box: [0.432, 0.098, 0.950, 0.189], align: 'left', label: "Yesterday's Star"},                  // right of 昨日主角股
-};
-function oldPaperOn() { return !!($('oldPaperMode') && $('oldPaperMode').checked); }
 function tplReady(t) { return !!(t && t.complete && t.naturalWidth); }
-function tplPick(kind, sgTpl) { return oldPaperOn() && tplReady(tplOld[kind]) ? tplOld[kind] : sgTpl; }
-function drawOldPaperTitle(kind, W, H) {
-  if (!oldPaperOn()) return;
-  const c = OLD_PAPER_TITLE[kind];
-  if (!c) return;
-  const [x0, y0, x1, y1] = c.box;
-  const boxW = (x1 - x0) * W, boxH = (y1 - y0) * H;
-  const font = p => `900 ${p}px ${BRAND_FONT}`;
-  // Largest size whose glyphs (cap height + descenders) fit the box
-  let px = Math.round(boxH * 1.4), m;
-  for (;;) {
-    ctx.font = font(px);
-    m = ctx.measureText(c.label);
-    const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-    if ((m.width <= boxW && h <= boxH) || px <= 8) break;
-    px -= 1;
-  }
-  const glyphH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-  const baseline = (y0 * H + y1 * H) / 2 - glyphH / 2 + m.actualBoundingBoxAscent;   // centred in the box
-  ctx.save();
-  ctx.fillStyle = '#000';
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = c.align === 'center' ? 'center' : 'left';
-  ctx.fillText(c.label, c.align === 'center' ? c.cx * W : x0 * W, baseline);
-  ctx.restore();
-}
 
 // "Magnificent 7" — fixed roster + fixed cell positions for the topn-classic template
 // label = what we draw on the sticker (matches official design),
@@ -2142,21 +2095,22 @@ function drawStarShape(ctx, cx, cy, r, points = 5, innerRatio = 0.42) {
 }
 
 // Vector trophy icon (teal). Used in star-classic bottom-right cell.
-function drawTrophyIcon(ctx, cx, cy, size) {
+function drawTrophyIcon(ctx, cx, cy, size, color) {
   ctx.save();
-  ctx.fillStyle = LB_BRAND;
-  ctx.strokeStyle = LB_BRAND;
+  ctx.fillStyle = color || LB_BRAND;
+  ctx.strokeStyle = color || LB_BRAND;
 
   const cupW = size * 0.58, cupH = size * 0.58;
   const cupX = cx - cupW / 2;
   const cupY = cy - size * 0.30;
 
-  // Cup body — slightly rounded bottom
+  // Cup body — straight rim, round bowl
   ctx.beginPath();
   ctx.moveTo(cupX, cupY);
   ctx.lineTo(cupX + cupW, cupY);
-  ctx.lineTo(cupX + cupW * 0.92, cupY + cupH * 0.85);
-  ctx.quadraticCurveTo(cupX + cupW / 2, cupY + cupH * 1.05, cupX + cupW * 0.08, cupY + cupH * 0.85);
+  ctx.lineTo(cupX + cupW, cupY + cupH * 0.35);
+  ctx.bezierCurveTo(cupX + cupW, cupY + cupH * 0.80, cx + cupW * 0.22, cupY + cupH, cx, cupY + cupH);
+  ctx.bezierCurveTo(cx - cupW * 0.22, cupY + cupH, cupX, cupY + cupH * 0.80, cupX, cupY + cupH * 0.35);
   ctx.closePath();
   ctx.fill();
 
@@ -2164,10 +2118,10 @@ function drawTrophyIcon(ctx, cx, cy, size) {
   ctx.lineWidth = size * 0.07;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(cupX, cupY + cupH * 0.30, cupH * 0.30, -Math.PI / 2, Math.PI / 2, false);
+  ctx.arc(cupX, cupY + cupH * 0.32, cupH * 0.22, -Math.PI / 2, Math.PI / 2, true);    // bulges left
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(cupX + cupW, cupY + cupH * 0.30, cupH * 0.30, -Math.PI / 2, Math.PI / 2, true);
+  ctx.arc(cupX + cupW, cupY + cupH * 0.32, cupH * 0.22, -Math.PI / 2, Math.PI / 2, false);   // bulges right
   ctx.stroke();
 
   // Stem + base
@@ -2188,18 +2142,14 @@ function renderStarClassic(W, H) {
   // Background: official template (skipped on export when printing onto pre-printed paper)
   if (exportNoBg) {
     // text-only mode: leave canvas white, only dynamic text below will be drawn
-  } else if (tplReady(tplPick('star', tplStarClassic))) {
-    ctx.drawImage(tplPick('star', tplStarClassic), 0, 0, W, H);
+  } else if (tplReady(tplStarClassic)) {
+    ctx.drawImage(tplStarClassic, 0, 0, W, H);
   } else {
     // Fallback bg + header so layout reads if asset 404s
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = LB_BRAND; ctx.fillRect(0, 0, W, H * 0.245);
-    ctx.fillStyle = '#000';
-    ctx.font = `900 ${Math.round(H * 0.13)}px ${BRAND_FONT}`;
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillText("Yesterday's Star", W * 0.04, H * 0.12);
   }
-  drawOldPaperTitle('star', W, H);
+  drawBlankHeader(W, H, "Yesterday's Star", priceTimeLines('star'), 'left');
 
   // Pull current data — generate() puts the top mover at stocks[0]
   const s = stocks[0] && isStockShape(stocks[0]) ? stocks[0] : { ticker: '—', changePct: 0, price: 0 };
@@ -2216,8 +2166,8 @@ function renderStarClassic(W, H) {
   //   right col price box      y 0.444 – 0.544
   //   right col trophy zone    y 0.544 – 0.870
   //   footer band              y 0.870 – 1.0
-  const leftColCx  = W * 0.317;
-  const rightColCx = W * 0.817;
+  const leftColCx  = W * 0.332;
+  const rightColCx = W * 0.808;   // centre of the price box
 
   // BIG ticker — left column upper, auto-shrunk if it would overflow the column
   ctx.fillStyle = '#000';
@@ -2256,8 +2206,8 @@ function renderStarClassic(W, H) {
   }
 
   // Trophy — bottom-right (centered in the right column trophy zone)
-  // Skipped on export: the custom label paper has the trophy pre-printed.
-  if (!exportNoBg) drawTrophyIcon(ctx, rightColCx, H * 0.707, H * 0.24);
+  // Printed as well, in black: this area is empty on the label paper.
+  drawTrophyIcon(ctx, rightColCx, H * 0.707, H * 0.24, '#000');
 
   // Footer band — only the editable disclaimer on the right (timestamp dropped per design).
   const footerY = H * 0.935;
@@ -2268,7 +2218,7 @@ function renderStarClassic(W, H) {
   ctx.textAlign = 'right';
   const noteEl = $('topnClassicNote');
   const note = (noteEl ? noteEl.value : '*For reference only').trim();
-  if (note) ctx.fillText(note, W - W * 0.025, footerY);
+  if (note) ctx.fillText(note, W * 0.950, footerY);
 }
 
 // Longbridge official "市場情緒" classic template — full-bleed art with dynamic mood label, BIG %, arrow, desc, and right metadata stack
@@ -2477,20 +2427,23 @@ function renderHistoryClassic(W, H) {
   if (note) ctx.fillText(note, W * 0.950, footerY);
 }
 
-// The Magnificent 7 label paper (from Dec 2026) has an empty teal header, so the title is printed too,
-// plus when the prices are from, small, in the top-right corner. The time is only printed for prices
-// loaded from the cloud or a live feed: not for sample numbers or numbers typed in by hand.
-function m7TimeLines() {
-  const from = sourceOf('topn');
-  if (!from || from.source === 'manual' || isHandEdited('topn')) return [];
+// The Singapore label papers (from Dec 2026) have an empty teal header, so the title is printed too,
+// plus, for market stickers, when the prices are from, small, in the top-right corner. The time is only
+// printed for prices loaded from the cloud or a live feed: not for sample numbers or typed-in numbers.
+function priceTimeLines(mode) {
+  const from = sourceOf(mode);
+  if (!from || from.source === 'manual' || isHandEdited(mode)) return [];
   if (from.source === 'static') {
-    const us = /^\d{4}-(\d{2})-(\d{2})$/.exec(QuoteFreshness.usTradeDate(from.doc) || '');
-    return [us && `US close ${+us[2]} ${MONTHS_SHORT[us[1] - 1]}`,
+    const q = mode === 'star' ? stocks[0] : null;   // the star can be a HK / A-share stock
+    const iso = (q && q.tradeDate) || QuoteFreshness.usTradeDate(from.doc) || '';
+    const isUs = !q || /\.US$/i.test(q.symbol || '');
+    const d = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso);
+    return [d && `${isUs ? 'US close' : 'Close'} ${+d[2]} ${MONTHS_SHORT[d[1] - 1]}`,
             `Updated ${QuoteFreshness.formatUpdated(from.doc, 'en')}`].filter(Boolean);
   }
   return dataTime ? [`Updated ${dataTime.replace(/,| SGT/g, '')}`] : [];
 }
-function drawM7Header(W, H) { drawBlankHeader(W, H, 'Magnificent 7', m7TimeLines()); }
+function drawM7Header(W, H) { drawBlankHeader(W, H, 'Magnificent 7', priceTimeLines('topn')); }
 // Title plus up to two small right-aligned lines in the empty header band
 function drawBlankHeader(W, H, title, lines, align) {
   // Header band inside the teal frame: y = 0.034–0.255 of H
@@ -3287,7 +3240,7 @@ function refreshHolidayBanner() {
 
 ['themeColor','widthMm','heightMm','dpi','colorConv','tplMode','topN',
  'moodIndex','starCaption','uiStyle','printerName','printCopies',
- 'showTicker','showChange','showPrice','showArrow','topnClassicNote','oldPaperMode','hideBgOnExport'].forEach(id => {
+ 'showTicker','showChange','showPrice','showArrow','topnClassicNote','hideBgOnExport'].forEach(id => {
   const el = $(id);
   if (!el) return;
   el.addEventListener('input', () => { saveConfig(); render(); });
