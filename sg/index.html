@@ -311,6 +311,7 @@
       <h3 data-en="Sticker type" data-zh="贴纸模式">Sticker type</h3>
       <select id="labelMode">
         <option value="topn" data-en="Magnificent 7 / Top movers" data-zh="美股七巨头 / 涨幅榜">Magnificent 7 / Top movers</option>
+        <option value="bop" data-en="BOP 2026 auction prices ☕" data-zh="BOP 2026 拍卖价 ☕">BOP 2026 auction prices ☕</option>
         <option value="mood" data-en="Market mood" data-zh="市场情绪">Market mood</option>
         <option value="star" data-en="Yesterday's star" data-zh="昨日主角股">Yesterday's star</option>
         <option value="earnings" data-en="Earnings week" data-zh="财报周提醒">Earnings week</option>
@@ -597,6 +598,8 @@ function loadConfig() {
 const MODE_HINTS = {
   topn:     {en: 'Longbridge style prints the Magnificent 7 card. Other styles rank the top N gainers from the watchlist.',
              zh: '长桥风格打印「美股七巨头」卡；其他风格从观察池里选涨幅前 N 名。'},
+  bop:      {en: 'The 6 highest-priced lots of the Best of Panama 2026 auction, plus GN-06. Prints on the same label paper as the Magnificent 7.',
+             zh: '2026 巴拿马最佳咖啡（BOP）拍卖里单价最高的 6 支豆，加上店里的 GN-06；和七巨头用同一种标签纸。'},
   mood:     {en: 'A mood sticker from the index move: label, colour and wording change automatically.',
              zh: '根据大盘指数当日涨跌幅生成情绪贴纸：标题、配色、文案自动匹配。'},
   star:     {en: 'Shows the single best performer with a short caption.',
@@ -612,6 +615,7 @@ const MODE_HINTS = {
 const FOOTER_DATA = 'Data as of {time}. For reference only. Not investment advice.';
 const MODE_DEFAULTS = {
   topn:     { title: 'Top 3 Gainers',       footer: FOOTER_DATA },
+  bop:      { title: 'BOP 2026',            footer: '' },
   mood:     { title: 'Market Mood',         footer: FOOTER_DATA },
   star:     { title: "Yesterday's Star",    footer: FOOTER_DATA },
   earnings: { title: 'Earnings This Week',  footer: 'Dates for reference only. See company announcements.' },
@@ -1151,6 +1155,8 @@ function resetStocksForMode() {
     }
   } else if (mode === 'mood') {
     if (!moodData) moodData = {ticker:'SPY', changePct:1.23, price:520.45};
+  } else if (mode === 'bop') {
+    stocks = [];  // fixed auction results, see BOP_LOTS
   } else if (mode === 'holiday') {
     // Holiday mode doesn't depend on stock data — clear the table
     stocks = [];
@@ -1571,6 +1577,9 @@ async function generate(opts) {
       dataTime = nowTimeStr();
       showStatus(T(`✓ Event for ${stocks[0].date}`, `✓ ${stocks[0].date} 事件`));
     }
+    else if (mode === 'bop') {
+      showStatus(T('✓ BOP 2026 ready (final auction prices)', '✓ BOP 2026 已就绪（拍卖最终成交价）'));
+    }
     else if (mode === 'holiday') {
       const h = pickHoliday();
       dataTime = nowTimeStr();
@@ -1863,6 +1872,7 @@ const M7_FETCH_SYMBOLS = M7_LAYOUT.map(m => m.fetch);
 // Mode → eyebrow text (shown in header instead of duplicate LONGBRIDGE wordmark)
 const MODE_EYEBROW = {
   topn:     'TOP MOVERS',
+  bop:      'BEST OF PANAMA',
   mood:     'MARKET SENTIMENT',
   star:     'SPOTLIGHT',
   earnings: 'EARNINGS WEEK',
@@ -2485,14 +2495,15 @@ function m7TimeLines() {
   }
   return dataTime ? [`Updated ${dataTime.replace(/,| SGT/g, '')}`] : [];
 }
-function drawM7Header(W, H) {
+function drawM7Header(W, H) { drawBlankHeader(W, H, 'Magnificent 7', m7TimeLines()); }
+// Title plus up to two small right-aligned lines in the empty header band
+function drawBlankHeader(W, H, title, lines) {
   // Header band inside the teal frame: y = 0.034–0.255 of H
   const left = W * 0.050, right = W * 0.950, midY = H * 0.147;
   ctx.save();
   ctx.fillStyle = '#000';
   ctx.textBaseline = 'alphabetic';
 
-  const lines = m7TimeLines();
   let smallW = 0;
   if (lines.length) {
     const fs = Math.max(9, H * 0.042), gap = fs * 1.35;
@@ -2505,7 +2516,6 @@ function drawM7Header(W, H) {
     });
   }
 
-  const title = 'Magnificent 7';
   const maxW = right - left - (smallW ? smallW + W * 0.04 : 0);
   let px = Math.round(H * 0.125);
   const font = p => `900 ${p}px ${BRAND_FONT}`;
@@ -2514,6 +2524,51 @@ function drawM7Header(W, H) {
   ctx.textAlign = smallW ? 'left' : 'center';
   ctx.fillText(title, smallW ? left : W / 2, midY + px * 0.35);
   ctx.restore();
+}
+
+// BOP (Best of Panama) 2026 auction prices on the Magnificent 7 paper: the 6 highest prices per kg
+// across all categories, plus GN-06. So it must not be titled "Top 7".
+// Final results read from https://app.bestofpanama.auction/ on 2026-12-17. These are green-coffee
+// auction prices, not cup prices, and the order is by price, not by competition score.
+const BOP_LOTS = [
+  { farm: 'Elida',      lot: 'Torre · GW-01',     price: 18004 },
+  { farm: 'Lérida',     lot: 'Waterfall · GN-01', price: 13505 },
+  { farm: 'Esmeralda',  lot: 'Natural · GN-02',   price: 10024 },
+  { farm: 'Esmeralda',  lot: 'Washed · GW-03',    price: 10014 },
+  { farm: 'Elida',      lot: 'Vuelta · GN-03',    price: 10008 },
+  { farm: 'Pergamino',  lot: 'Holy Bean · GW-02', price: 9936 },
+  { farm: 'Nuguo',      lot: 'Natural · GN-06',   price: 6012 },   // the lot served in our cafés; 9th by price
+];
+function renderBop(W, H) {
+  if (!exportNoBg && tplReady(tplTopnClassic)) ctx.drawImage(tplTopnClassic, 0, 0, W, H);
+  drawBlankHeader(W, H, 'BOP 2026', ['Best of Panama', 'Auction price, US$/kg']);
+
+  ctx.fillStyle = '#000';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  ctx.font = `500 ${Math.max(8, Math.round(H * 0.030))}px ${BRAND_FONT}`;
+  ctx.fillText('*Green coffee prices, not cup prices. For reference only', W - W * 0.025, H * 0.985);
+
+  // Centres of the coloured blocks on the paper; one size per line so the seven cells match
+  const centres = [0.1455, 0.3815, 0.6193, 0.8548], cellW = W * 0.235;
+  const rows = [[0.262, 0.619], [0.619, 0.964]].map(([a, b]) => [a * H, b * H]);
+  const cellH = rows[0][1] - rows[0][0], maxW = cellW * 0.84;
+  const fit = (texts, weight, px) => {
+    const widest = () => { ctx.font = `${weight} ${px}px ${BRAND_FONT}`; return Math.max(...texts.map(t => ctx.measureText(t).width)); };
+    while (widest() > maxW && px > 8) px -= 0.5;
+    return `${weight} ${px}px ${BRAND_FONT}`;
+  };
+  const price = x => '$' + x.price.toLocaleString('en-US');
+  const fFarm = fit(BOP_LOTS.map(x => x.farm), 700, cellH * 0.19);
+  const fLot = fit(BOP_LOTS.map(x => x.lot), 500, cellH * 0.115);
+  const fPrice = fit(BOP_LOTS.map(price), 900, cellH * 0.27);
+  ctx.textAlign = 'center';
+  BOP_LOTS.forEach((x, i) => {
+    const cx = centres[i % 4] * W, top = rows[i < 4 ? 0 : 1][0];
+    ctx.font = fFarm;  ctx.fillText(x.farm, cx, top + cellH * 0.23);
+    ctx.font = fLot;   ctx.fillText(x.lot, cx, top + cellH * 0.43);
+    ctx.font = fPrice; ctx.fillText(price(x), cx, top + cellH * 0.71);
+  });
 }
 
 // Longbridge official "美股七巨頭" classic template — uses topn_blank.png as full-bleed art,
@@ -3007,7 +3062,8 @@ function render() {
   drawBg(ctx, renderW, renderH);
 
   const mode = $('labelMode').value;
-  if (mode === 'mood')           renderMood(renderW, renderH);
+  if (mode === 'bop')            renderBop(renderW, renderH);
+  else if (mode === 'mood')      renderMood(renderW, renderH);
   else if (mode === 'star')      renderStar(renderW, renderH);
   else if (mode === 'earnings')  renderEarnings(renderW, renderH);
   else if (mode === 'history')   renderHistory(renderW, renderH);
